@@ -1,0 +1,303 @@
+import React, { useState } from 'react';
+import { AssessmentData, FireRisk, ChecklistStatus, AspectKey } from '../types';
+import { aspectLabels } from '../lib/scoring';
+import { ShieldCheck, UploadCloud, AlertCircle } from 'lucide-react';
+import { AppLanguage, i18n } from '../lib/i18n';
+
+interface Props {
+  initialData: AssessmentData;
+  onSubmit: (data: AssessmentData) => void;
+  onBack: () => void;
+  lang: AppLanguage;
+}
+
+export const AssessmentForm: React.FC<Props> = ({ initialData, onSubmit, onBack, lang }) => {
+  const [data, setData] = useState<AssessmentData>(initialData);
+  const [newEvidence, setNewEvidence] = useState({ category: 'APAR' as any, locationNotes: '' });
+
+  const t = i18n.form[lang];
+
+  const handleAddEvidence = () => {
+    // Mock simple file add
+    const evidenceObj = {
+      id: Date.now().toString(),
+      fileName: `Bukti_Kamera_${Date.now().toString().slice(-4)}.jpg`,
+      category: newEvidence.category,
+      locationNotes: newEvidence.locationNotes
+    };
+    setData(prev => ({
+      ...prev,
+      evidences: [...prev.evidences, evidenceObj]
+    }));
+    setNewEvidence({ category: 'APAR', locationNotes: '' });
+  };
+
+  const handleBuildingChange = (field: keyof AssessmentData['buildingData'], value: any) => {
+    setData((prev) => ({
+      ...prev,
+      buildingData: { ...prev.buildingData, [field]: value }
+    }));
+  };
+
+  const handleChecklistChange = (key: AspectKey, value: ChecklistStatus) => {
+    setData((prev) => ({
+      ...prev,
+      checklists: { ...prev.checklists, [key]: value }
+    }));
+  };
+
+  const statusOptions: ChecklistStatus[] = ['Lengkap', 'Sebagian', 'Belum Diuji', 'Tidak Diketahui', 'Tidak Ada'];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!data.buildingData.buildingName.trim()) {
+       alert(lang === 'id' ? "Nama bangunan wajib diisi!" : "Building name is required!");
+       return;
+    }
+    onSubmit(data);
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto">
+        <div className="flex items-center justify-between mb-8">
+          <button onClick={onBack} className="text-slate-500 hover:text-slate-800 font-medium">
+            &larr; {t.back}
+          </button>
+          <div className="flex items-center space-x-2 text-slate-800 font-bold text-xl">
+             <ShieldCheck className="h-6 w-6 text-red-700" />
+             <span>FireSafe AI</span>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-8">
+          
+          {/* Section 1: Data Bangunan */}
+          <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
+            <h2 className="text-2xl font-bold text-slate-900 mb-6 border-b pb-4">{t.section1}</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="col-span-1 md:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bName}</label>
+                <input 
+                  type="text" 
+                  required
+                  value={data.buildingData.buildingName}
+                  onChange={(e) => handleBuildingChange('buildingName', e.target.value)}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none"
+                  placeholder={lang === 'id' ? "Contoh: Gedung Perkantoran ABC" : "e.g., Office Building ABC"}
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bFunc}</label>
+                <select 
+                  value={data.buildingData.buildingFunction}
+                  onChange={(e) => handleBuildingChange('buildingFunction', e.target.value)}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none bg-white"
+                >
+                  <option value="Industri">{t.bFuncOpt.ind}</option>
+                  <option value="Perkantoran">{t.bFuncOpt.off}</option>
+                  <option value="Komersial">{t.bFuncOpt.com}</option>
+                  <option value="Pendidikan">{t.bFuncOpt.edu}</option>
+                  <option value="Kesehatan">{t.bFuncOpt.hel}</option>
+                  <option value="Residensial">{t.bFuncOpt.res}</option>
+                  <option value="Gudang">{t.bFuncOpt.wh}</option>
+                  <option value="Lainnya">{t.bFuncOpt.oth}</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bArea}</label>
+                <input 
+                  type="number" 
+                  value={data.buildingData.totalArea || ''}
+                  onChange={(e) => handleBuildingChange('totalArea', parseInt(e.target.value) || 0)}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none"
+                  placeholder="0"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bFloors}</label>
+                <input 
+                  type="number" 
+                  value={data.buildingData.floors}
+                  onChange={(e) => handleBuildingChange('floors', e.target.value ? parseInt(e.target.value) : '')}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none"
+                  placeholder={lang === 'id' ? "Misal: 4" : "e.g., 4"}
+                />
+              </div>
+
+              <div>
+                 <label className="block text-sm font-medium text-slate-700 mb-1">{t.bOcc}</label>
+                 <input 
+                  type="number" 
+                  value={data.buildingData.occupancy}
+                  onChange={(e) => handleBuildingChange('occupancy', e.target.value ? parseInt(e.target.value) : '')}
+                   className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none"
+                   placeholder={lang === 'id' ? "Misal: 150" : "e.g., 150"}
+                 />
+              </div>
+
+              <div className="col-span-1 md:col-span-2">
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bAct}</label>
+                <input 
+                  type="text" 
+                  value={data.buildingData.activityType}
+                  onChange={(e) => handleBuildingChange('activityType', e.target.value)}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none"
+                  placeholder={lang === 'id' ? "Contoh: Produksi tekstil" : "e.g., Textile manufacturing"}
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-slate-700 mb-1">{t.bRisk}</label>
+                <select 
+                  value={data.buildingData.fireRisk}
+                  onChange={(e) => handleBuildingChange('fireRisk', e.target.value as FireRisk)}
+                  className="w-full px-4 py-2 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none bg-white"
+                >
+                  <option value="Rendah">{t.bRiskOpt.low}</option>
+                  <option value="Sedang">{t.bRiskOpt.med}</option>
+                  <option value="Tinggi">{t.bRiskOpt.high}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2: Checklist */}
+          <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">{t.section2}</h2>
+            <p className="text-slate-500 mb-6 pb-4 border-b">{t.sec2Desc}</p>
+            
+            <div className="space-y-6">
+              {(Object.keys(aspectLabels) as AspectKey[]).map((key) => (
+                <div key={key} className="flex flex-col md:flex-row md:items-center md:justify-between p-4 bg-slate-50 rounded-lg border border-slate-100">
+                  <span className="font-semibold text-slate-800 mb-3 md:mb-0 md:w-1/3">{aspectLabels[key]}</span>
+                  <div className="flex flex-wrap gap-2 md:w-2/3 md:justify-end">
+                    {statusOptions.map(option => (
+                      <button
+                        key={option}
+                        type="button"
+                        onClick={() => handleChecklistChange(key, option)}
+                        className={`px-3 py-1.5 text-sm rounded-full border transition-colors ${
+                          data.checklists[key] === option 
+                            ? 'bg-red-700 text-white border-red-700 shadow-sm' 
+                            : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                        }`}
+                      >
+                        {option}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Section 3: Notes & Evidence */}
+          <div className="bg-white p-6 md:p-8 rounded-2xl shadow-sm border border-slate-200">
+             <h2 className="text-2xl font-bold text-slate-900 mb-6 border-b pb-4">{t.section3}</h2>
+             
+             <div className="mb-6">
+                <label className="block text-sm font-medium text-slate-700 mb-2">{t.notes}</label>
+                <textarea
+                  value={data.fieldNotes}
+                  onChange={(e) => setData({ ...data, fieldNotes: e.target.value })}
+                  className="w-full px-4 py-3 border border-slate-300 rounded-lg focus:ring-red-500 focus:border-red-500 outline-none h-32 resize-none"
+                  placeholder={t.notesPl}
+                ></textarea>
+             </div>
+
+             <div className="bg-blue-50 border border-blue-100 p-4 rounded-xl flex items-start space-x-3">
+                <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                <div className="flex-1">
+                   <h4 className="font-semibold text-blue-900">{t.uploadTitle}</h4>
+                   <p className="text-sm text-blue-800 mt-1 mb-4">
+                     {t.uploadDesc}
+                   </p>
+                   
+                   <div className="bg-white p-4 rounded-lg border border-blue-200">
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-3">
+                        <div className="col-span-1">
+                           <label className="block text-xs font-medium text-slate-700 mb-1">Pilih File (Preview)</label>
+                           <input type="file" className="block w-full text-xs text-slate-500
+                            file:mr-3 file:py-1.5 file:px-3
+                            file:rounded-md file:border-0
+                            file:text-xs file:font-semibold
+                            file:bg-blue-100 file:text-blue-700
+                            hover:file:bg-blue-200 cursor-pointer" />
+                        </div>
+                        <div className="col-span-1">
+                           <label className="block text-xs font-medium text-slate-700 mb-1">Kategori</label>
+                           <select 
+                             value={newEvidence.category}
+                             onChange={(e) => setNewEvidence({...newEvidence, category: e.target.value as any})}
+                             className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded outline-none bg-white"
+                           >
+                             <option value="APAR">APAR</option>
+                             <option value="Hydrant">Hydrant</option>
+                             <option value="Pompa/Reservoir">Pompa/Reservoir</option>
+                             <option value="Alarm Kebakaran">Alarm Kebakaran</option>
+                             <option value="Detektor Asap/Panas">Detektor Asap/Panas</option>
+                             <option value="Jalur Evakuasi">Jalur Evakuasi</option>
+                             <option value="Exit Sign">Exit Sign</option>
+                             <option value="Lampu Darurat">Lampu Darurat</option>
+                             <option value="Akses Pemadam">Akses Pemadam</option>
+                             <option value="Pasokan Air">Pasokan Air</option>
+                             <option value="Panel Listrik">Panel Listrik</option>
+                             <option value="Denah Lantai">Denah Lantai</option>
+                             <option value="Site Plan">Site Plan</option>
+                             <option value="Dokumen Uji">Dokumen Uji</option>
+                           </select>
+                        </div>
+                        <div className="col-span-1">
+                           <label className="block text-xs font-medium text-slate-700 mb-1">Catatan Lokasi</label>
+                           <input 
+                             type="text" 
+                             value={newEvidence.locationNotes}
+                             onChange={(e) => setNewEvidence({...newEvidence, locationNotes: e.target.value})}
+                             placeholder={lang === 'id' ? "Misal: Area koridor..." : "e.g., Corridor area..."}
+                             className="w-full px-2 py-1.5 text-sm border border-slate-300 rounded outline-none"
+                           />
+                        </div>
+                     </div>
+                     <button type="button" onClick={handleAddEvidence} className="bg-blue-600 text-white text-xs px-4 py-2 rounded font-medium hover:bg-blue-700">
+                        {t.btnUpload}
+                     </button>
+                   </div>
+
+                   {data.evidences.length > 0 && (
+                     <div className="mt-4 space-y-2">
+                        <h5 className="text-xs font-bold text-slate-700 uppercase">Evidence List:</h5>
+                        {data.evidences.map((ev) => (
+                           <div key={ev.id} className="bg-white px-3 py-2 border border-slate-200 rounded flex justify-between items-center text-sm">
+                             <div className="flex items-center space-x-3">
+                               <UploadCloud className="h-4 w-4 text-slate-400" />
+                               <span className="font-medium text-slate-700">{ev.fileName}</span>
+                               <span className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs">{ev.category}</span>
+                             </div>
+                             <span className="text-slate-500 text-xs hidden md:inline">{ev.locationNotes}</span>
+                             <button type="button" onClick={() => setData(d => ({...d, evidences: d.evidences.filter(e => e.id !== ev.id)}))} className="text-red-500 hover:text-red-700 font-medium text-xs">Hapus</button>
+                           </div>
+                        ))}
+                     </div>
+                   )}
+                </div>
+             </div>
+          </div>
+
+          <div className="pt-4 flex justify-end">
+            <button 
+              type="submit"
+              className="w-full md:w-auto bg-red-700 hover:bg-red-800 text-white px-8 py-4 rounded-xl font-bold text-lg shadow-lg hover:shadow-red-700/30 transition-all flex items-center justify-center"
+            >
+               <span>{t.btnAnalyze}</span>
+            </button>
+          </div>
+
+        </form>
+      </div>
+    </div>
+  );
+};
